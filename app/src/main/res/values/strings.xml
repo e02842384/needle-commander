@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Needle Commander</string>
+    <string name="service_desc">يسمح للتطبيق بتنفيذ أوامرك على الشاشة: فتح التطبيقات والضغط على الأزرار.</string>
+</resources>
