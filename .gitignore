@@ -1,0 +1,5 @@
+app/src/main/native/
+app/src/main/assets/needle.cact
+app/src/main/cpp/gen.cmake
+build/
+.gradle/

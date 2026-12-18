@@ -34,7 +34,7 @@ class AutomationService : AccessibilityService() {
                 startActivity(intent); say("• فتحت ${app.first}")
                 next(steps, i + 1, say, 3000)
             }
-            is Step.Click -> tryClick(s.text, 6) { ok ->
+            is Step.Click -> tryClick(Translit.candidates(s.text), 6) { ok ->
                 if (ok) { say("• ضغطت على ${s.text}"); next(steps, i + 1, say) } else say("✗ ما لقيتش: ${s.text}")
             }
             is Step.Type -> {
@@ -47,18 +47,20 @@ class AutomationService : AccessibilityService() {
             is Step.Scroll -> {
                 val n = findScrollable(rootInActiveWindow)
                 n?.performAction(if (s.down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-                say("• سحب"); next(steps, i + 1, say)
+                say("• سحب"); next(steps, i + 1, say, 1800)
             }
         }
     }
 
-    private fun tryClick(text: String, tries: Int, done: (Boolean) -> Unit) {
+    private fun tryClick(texts: List<String>, tries: Int, done: (Boolean) -> Unit) {
         val root = rootInActiveWindow
-        var node = root?.findAccessibilityNodeInfosByText(text)?.firstOrNull()
-        while (node != null && !node.isClickable) node = node.parent
-        if (node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { done(true); return }
+        for (text in texts) {
+            var node = root?.findAccessibilityNodeInfosByText(text)?.firstOrNull()
+            while (node != null && !node.isClickable) node = node.parent
+            if (node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { done(true); return }
+        }
         if (tries <= 0) { done(false); return }
-        h.postDelayed({ tryClick(text, tries - 1, done) }, 800)
+        h.postDelayed({ tryClick(texts, tries - 1, done) }, 800)
     }
 
     private fun findScrollable(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {

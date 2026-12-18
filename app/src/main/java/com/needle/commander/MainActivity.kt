@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var enableBtn: Button
     private lateinit var log: TextView
+    private lateinit var modelStatus: TextView
     private val seps = listOf(" ثم ", " بعدها ", "،", ",")
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -36,6 +37,8 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply { text = "Needle Commander"; textSize = 26f; setTextColor(Color.BLACK); typeface = Typeface.DEFAULT_BOLD })
         root.addView(TextView(this).apply { text = "اكتب أمرك وأنا أنفذه على الشاشة"; textSize = 14f; setTextColor(0xFF71717A.toInt()); setPadding(0, dp(2), 0, dp(16)) })
 
+        modelStatus = TextView(this).apply { textSize = 13f; setTextColor(Color.BLACK); text = NeedleEngine.state; setPadding(0, 0, 0, dp(12)) }
+        root.addView(modelStatus)
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = box(0xFFF4F4F5.toInt(), 20); setPadding(dp(16), dp(14), dp(16), dp(14)) }
         status = TextView(this).apply { textSize = 14f; setTextColor(Color.BLACK) }
         enableBtn = Button(this).apply {
@@ -71,6 +74,7 @@ class MainActivity : Activity() {
         root.addView(ScrollView(this).apply { addView(log) }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         refreshChips()
+        NeedleEngine.start(this) { runOnUiThread { modelStatus.text = NeedleEngine.state } }
     }
 
     override fun onResume() { super.onResume(); updateStatus() }
@@ -114,10 +118,17 @@ class MainActivity : Activity() {
     private fun runCommand() {
         val svc = AutomationService.instance
         if (svc == null) { updateStatus(); log.text = "فعّل الخدمة الأول."; return }
-        val steps = Parser.parse(input.text.toString())
-        if (steps.isEmpty()) { log.text = "اكتب أمر الأول."; return }
-        log.text = ""
-        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        svc.run(steps) { msg -> runOnUiThread { log.append(msg + "\n") } }
+        val text = input.text.toString()
+        if (text.isBlank()) { log.text = "اكتب أمر الأول."; return }
+        log.text = "جاري فهم الأمر…"
+        Thread {
+            val (steps, viaModel) = Planner.plan(text)
+            runOnUiThread {
+                if (steps.isEmpty()) { log.text = "ما فهمتش الأمر."; return@runOnUiThread }
+                log.text = "فهمت ${steps.size} خطوة (النموذج فهم $viaModel جزء)\n"
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                svc.run(steps) { msg -> runOnUiThread { log.append(msg + "\n") } }
+            }
+        }.start()
     }
 }
